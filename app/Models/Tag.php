@@ -27,10 +27,19 @@ class Tag extends BaseUuidModel
 
 	/**
 	 * Hook model lifecycle events.
+	 *
+	 * Tag names are normalised to lowercase before persisting so that
+	 * "Gusty" and "gusty" are treated as the same tag. Without this,
+	 * mixed-case submissions silently create duplicate tags and break
+	 * the tag-filter endpoints (tags_any / tags_exact) for any client
+	 * that doesn't happen to send the exact same casing.
 	 */
 	protected static function booted(): void
 	{
 		static::creating(function (Tag $tag): void {
+			if (! empty($tag->name)) {
+				$tag->name = strtolower((string) $tag->name);
+			}
 			if (empty($tag->slug) && ! empty($tag->name)) {
 				$tag->slug = Str::slug((string) $tag->name);
 			}

@@ -21,14 +21,17 @@ class UserController extends Controller
 	/**
 	 * GET /api/users — the auth'd user only, still paginated for parity.
 	 *
+	 * Behind auth:sanctum, $request->user() is always non-null, so the
+	 * original `->unless($authUser, fn ($q) => $q->whereRaw('1 = 0'))`
+	 * branch was unreachable dead code — removed for clarity.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function index(Request $request): array
 	{
 		$authUser = $request->user();
 		$users = User::query()
-			->when($authUser, fn ($q) => $q->whereKey($authUser->getKey()))
-			->unless($authUser, fn ($q) => $q->whereRaw('1 = 0'))
+			->whereKey($authUser->getKey())
 			->paginate();
 
 		return DrfPagination::shape(

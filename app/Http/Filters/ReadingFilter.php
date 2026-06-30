@@ -62,6 +62,16 @@ class ReadingFilter
 	 * Mirrors the Django two-step approach: SQL narrows the candidate set,
 	 * then a pure-PHP pass enforces exact set equality. Implemented without
 	 * `HAVING` so behaviour is identical across MySQL in tests and production.
+	 *
+	 * Fix: the original implementation returned `Reading::query()->whereIn(...)`
+	 * — a brand-new builder — silently discarding every constraint the caller
+	 * had applied (e.g. anemometer scoping, additional where clauses). This
+	 * caused `tags_exact` combined with `anemometer_id` on the export endpoint
+	 * to return readings from ALL anemometers, not just the requested one.
+	 *
+	 * Fix: resolve matching IDs using a fresh query for the candidate scan,
+	 * then apply `whereIn` on the ORIGINAL `$query` so all caller constraints
+	 * are preserved.
 	 */
 	protected static function filterTagsExact(Builder $query, string $value): Builder
 	{
@@ -72,9 +82,9 @@ class ReadingFilter
 			return $query->whereRaw('1 = 0');
 		}
 
-		// Step 1: SQL-level prune — readings carrying at least one of the
-		// requested tags. The count + set-equality check happens in PHP.
-		$candidates = $query
+		// Step 1: SQL-level prune using a SEPARATE query so we don't consume
+		// (and lose) the caller's builder. We only need the IDs here.
+		$candidates = Reading::query()
 			->whereHas('tags', function (Builder $q) use ($tags): void {
 				$q->whereIn('name', $tags);
 			})
@@ -93,7 +103,9 @@ class ReadingFilter
 			->pluck('id')
 			->all();
 
-		return Reading::query()->whereIn('id', $matchingIds);
+		// Apply the resolved IDs onto the ORIGINAL $query — preserving any
+		// anemometer scoping, ordering, or other constraints the caller set.
+		return $query->whereIn('id', $matchingIds);
 	}
 
 	/**

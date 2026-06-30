@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Port of wind_for_life/apps/anemometers/api/views.py::ReadingViewSet.
@@ -116,6 +117,120 @@ class ReadingController extends Controller
 		$reading->delete();
 
 		return response()->noContent();
+	}
+
+	/**
+	 * GET /api/readings/export — full (non-paginated) export.
+	 *
+	 * Query params:
+	 *   format      — "json" (default) | "csv"
+	 *   anemometer_id — optional UUID; scopes export to a single device
+	 *   tags_any    — forwarded to ReadingFilter
+	 *   tags_exact  — forwarded to ReadingFilter
+	 *
+	 * Both formats stream the response using chunked queries so that large
+	 * datasets never need to be fully resident in PHP memory at once.
+	 */
+	public function export(Request $request): JsonResponse|StreamedResponse
+	{
+		$request->validate([
+			'format' => ['sometimes', 'string', 'in:json,csv'],
+			'anemometer_id' => ['sometimes', 'uuid', 'exists:anemometers,id'],
+		]);
+
+		$format = $request->query('format', 'json');
+
+		$query = Reading::query()->with(['anemometer', 'tags']);
+
+		if ($request->filled('anemometer_id')) {
+			$query->where('anemometer_id', $request->query('anemometer_id'));
+		}
+
+		$query = ReadingFilter::apply($query, $request->only(['tags_any', 'tags_exact']));
+
+		if ($format === 'csv') {
+			return $this->streamCsv($query);
+		}
+
+		return $this->streamJson($query);
+	}
+
+	/**
+	 * Stream all matching readings as a JSON array.
+	 *
+	 * Uses chunkById() so the cursor advances efficiently without loading the
+	 * full result set into memory. The outer array brackets and commas are
+	 * written manually so we can stay inside a single streaming response.
+	 *
+	 * @param  \Illuminate\Database\Eloquent\Builder<Reading>  $query
+	 */
+	protected function streamJson(\Illuminate\Database\Eloquent\Builder $query): StreamedResponse
+	{
+		return response()->stream(
+			function () use ($query): void {
+				echo '[';
+				$first = true;
+				$query->chunkById(200, function (\Illuminate\Database\Eloquent\Collection $chunk) use (&$first): void {
+					foreach ($chunk as $reading) {
+						if (! $first) {
+							echo ',';
+						}
+						echo json_encode((new ReadingResource($reading))->resolve());
+						$first = false;
+					}
+				});
+				echo ']';
+			},
+			Response::HTTP_OK,
+			[
+				'Content-Type' => 'application/json',
+				'X-Accel-Buffering' => 'no',
+			],
+		);
+	}
+
+	/**
+	 * Stream all matching readings as a CSV download.
+	 *
+	 * Columns: id, speed, recorded_at, anemometer_id, anemometer_name, tags
+	 * Tags are serialised as a pipe-separated list within the tags cell so
+	 * the CSV stays tabular (one row per reading).
+	 *
+	 * @param  \Illuminate\Database\Eloquent\Builder<Reading>  $query
+	 */
+	protected function streamCsv(\Illuminate\Database\Eloquent\Builder $query): StreamedResponse
+	{
+		return response()->streamDownload(
+			function () use ($query): void {
+				$handle = fopen('php://output', 'w');
+				if ($handle === false) {
+					return;
+				}
+
+				// Header row
+				fputcsv($handle, ['id', 'speed', 'recorded_at', 'anemometer_id', 'anemometer_name', 'tags']);
+
+				$query->chunkById(200, function (\Illuminate\Database\Eloquent\Collection $chunk) use ($handle): void {
+					foreach ($chunk as $reading) {
+						fputcsv($handle, [
+							$reading->id,
+							$reading->speed,
+							optional($reading->recorded_at)->toISOString(),
+							$reading->anemometer_id,
+							optional($reading->anemometer)->name,
+							$reading->tags->pluck('name')->join('|'),
+						]);
+					}
+				});
+
+				fclose($handle);
+			},
+			'readings-export.csv',
+			[
+				'Content-Type' => 'text/csv; charset=UTF-8',
+				'X-Accel-Buffering' => 'no',
+			],
+		);
 	}
 
 	/**

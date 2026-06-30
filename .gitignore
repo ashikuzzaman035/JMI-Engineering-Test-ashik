@@ -21,3 +21,7 @@ yarn-error.log
 /.vscode
 /.zed
 /.phpactor.json
+
+# Laravel auto-generated caches — never commit these
+/storage/framework/views
+/storage/logs

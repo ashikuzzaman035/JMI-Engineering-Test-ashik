@@ -20,13 +20,18 @@ class AnemometerReadingController extends Controller
 	/**
 	 * GET /api/anemometers/{anemometer}/readings.
 	 *
+	 * Parameter name matches the route segment {anemometer} exactly so that
+	 * Laravel's route-model binding and named parameter injection both work
+	 * as intended. The previous name $anemometerId worked by positional
+	 * accident but was fragile and misleading.
+	 *
 	 * @return array<string, mixed>
 	 */
-	public function index(Request $request, string $anemometerId): array
+	public function index(Request $request, string $anemometer): array
 	{
 		$readings = Reading::query()
 			->with(['anemometer', 'tags'])
-			->where('anemometer_id', $anemometerId)
+			->where('anemometer_id', $anemometer)
 			->paginate();
 
 		return DrfPagination::shape(
@@ -37,15 +42,17 @@ class AnemometerReadingController extends Controller
 
 	/**
 	 * GET /api/anemometers/{anemometer}/readings/{reading}.
+	 *
+	 * Both parameter names match their route segments for the same reason.
 	 */
-	public function show(string $anemometerId, string $readingId): ReadingDetailResource
+	public function show(string $anemometer, string $reading): ReadingDetailResource
 	{
-		$reading = Reading::query()
+		$readingModel = Reading::query()
 			->with(['anemometer', 'tags'])
-			->where('anemometer_id', $anemometerId)
-			->where('id', $readingId)
+			->where('anemometer_id', $anemometer)
+			->where('id', $reading)
 			->firstOrFail();
 
-		return new ReadingDetailResource($reading);
+		return new ReadingDetailResource($readingModel);
 	}
 }

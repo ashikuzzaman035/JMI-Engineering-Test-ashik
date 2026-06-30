@@ -118,4 +118,37 @@ class ReadingTest extends TestCase
 		$response->assertStatus(422);
 		$response->assertJsonValidationErrors(['anemometer']);
 	}
+
+	/**
+	 * Regression test for the `recorded_at` silent-override bug.
+	 *
+	 * The original Reading::booted() creating hook unconditionally set
+	 * `recorded_at = now()`, making any caller-supplied timestamp useless.
+	 * This test proves the fix: the stored value must match what was sent,
+	 * not the server clock at insertion time.
+	 */
+	public function test_recorded_at_is_persisted_from_request_not_overridden(): void
+	{
+		$this->actingAsUser();
+		$anemometer = Anemometer::factory()->create();
+		$suppliedTimestamp = '2020-03-15T12:30:00Z';
+
+		$response = $this->postJson('/api/readings', [
+			'speed' => 7.2,
+			'recorded_at' => $suppliedTimestamp,
+			'anemometer' => $anemometer->id,
+		]);
+
+		$response->assertCreated();
+
+		$reading = Reading::where('anemometer_id', $anemometer->id)->first();
+		$this->assertNotNull($reading);
+
+		// The stored recorded_at must match the supplied value, not now().
+		$this->assertSame(
+			'2020-03-15',
+			$reading->recorded_at->toDateString(),
+			'recorded_at was overridden by the server clock instead of using the supplied value',
+		);
+	}
 }

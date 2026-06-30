@@ -48,22 +48,18 @@ class AnemometerFactory extends Factory
 	];
 
 	/**
-	 * Auto-incremented sequence used to mirror factory_boy's
-	 * Sequence(lambda n: f"Anemometer{n}").
-	 */
-	protected static int $sequence = 0;
-
-	/**
 	 * Define the model's default state.
+	 *
+	 * Names are generated with unique()->regexify so they are collision-free
+	 * across test runs and parallel processes without relying on a shared
+	 * static counter that accumulates across test cases.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public function definition(): array
 	{
-		$n = self::$sequence++;
-
 		return [
-			'name' => "Anemometer{$n}",
+			'name' => 'Anemometer-' . $this->faker->unique()->lexify('????????'),
 			'latitude' => round($this->faker->randomFloat(6, -90, 90), 6),
 			'longitude' => round($this->faker->randomFloat(6, -180, 180), 6),
 		];

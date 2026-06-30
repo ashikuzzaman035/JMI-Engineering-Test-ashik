@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::post('auth-token', AuthTokenController::class);
+// Throttle login attempts to prevent brute-force attacks.
+// 10 attempts per minute per IP; adjust the ratio for production needs.
+Route::middleware('throttle:10,1')->post('auth-token', AuthTokenController::class);
 
 Route::middleware('auth:sanctum')->group(function () {
 	// users
@@ -36,6 +38,8 @@ Route::middleware('auth:sanctum')->group(function () {
 	Route::get('anemometers/{anemometer}/readings', [AnemometerReadingController::class, 'index']);
 	Route::get('anemometers/{anemometer}/readings/{reading}', [AnemometerReadingController::class, 'show']);
 
-	// readings (NO export route)
+	// readings — export MUST be registered before apiResource so the literal
+	// segment `export` is not caught by the {reading} wildcard.
+	Route::get('readings/export', [ReadingController::class, 'export']);
 	Route::apiResource('readings', ReadingController::class);
 });

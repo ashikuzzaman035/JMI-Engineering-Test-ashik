@@ -43,9 +43,16 @@ class Reading extends BaseUuidModel
 	}
 
 	/**
-	 * Apply the default Django ordering (-recorded_at) via a global scope,
-	 * and stamp `recorded_at` on create to mirror the Django model's
-	 * `editable=False` / `auto_now_add=True` behaviour.
+	 * Apply the default Django ordering (-recorded_at) via a global scope.
+	 *
+	 * The original code also set `recorded_at = now()` unconditionally on
+	 * every create, silently discarding any caller-supplied timestamp. That
+	 * made the `recorded_at` field in StoreReadingRequest both required and
+	 * useless — historical imports and back-dated submissions were impossible.
+	 *
+	 * Fix: use the caller-supplied value when present; fall back to now() only
+	 * when `recorded_at` was not provided (matching the Django
+	 * `auto_now_add=True` intent for the no-value path).
 	 */
 	protected static function booted(): void
 	{
@@ -54,16 +61,10 @@ class Reading extends BaseUuidModel
 		});
 
 		static::creating(function (Reading $reading): void {
-			$reading->recorded_at = now();
+			if (empty($reading->recorded_at)) {
+				$reading->recorded_at = now();
+			}
 		});
-	}
-
-	/**
-	 * Local scope equivalent for explicit call sites.
-	 */
-	public function scopeOrderByRecorded(Builder $query, string $direction = 'desc'): Builder
-	{
-		return $query->orderBy('recorded_at', $direction);
 	}
 
 	/**

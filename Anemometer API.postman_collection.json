@@ -1,0 +1,757 @@
+{
+  "info": {
+    "_postman_id": "e27c2872-0535-446b-ac71-413279bdbb40",
+    "name": "Anemometer API (Self-Contained)",
+    "description": "Complete Wind4Life API collection. \n\n**Setup:**\n1. Run `POST Authentication / Generate Auth Token` to get a token.\n2. Copy the `token` value from the response and paste it into the collection variable `token`.\n3. All other requests use `{{token}}` automatically.\n\nBase URL is controlled by the `baseUrl` collection variable (default: `http://localhost:8000`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Generate Auth Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('Token saved to collection variable.');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth-token"]
+            },
+            "description": "Obtain a Sanctum personal access token. The test script automatically saves the returned token to the `token` collection variable."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Anemometers",
+      "item": [
+        {
+          "name": "List Anemometers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers"]
+            },
+            "description": "GET /api/anemometers — paginated list of all anemometers.\n\nResponse envelope: `{count, next, previous, results[]}`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Recent Readings (with daily/weekly averages)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/recent-readings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", "recent-readings"]
+            },
+            "description": "GET /api/anemometers/recent-readings — paginated list with:\n- `average_daily_speed` (past 24h)\n- `average_weekly_speed` (past 7d)\n- `recent_readings` (5 most recent per anemometer)\n\nThis route is registered BEFORE the apiResource to avoid the `{id}` wildcard catching the literal segment `recent-readings`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Anemometer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/:anemometer_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", ":anemometer_id"],
+              "variable": [
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the anemometer"
+                }
+              ]
+            },
+            "description": "GET /api/anemometers/{id} — detail view with all eager-loaded readings and their tags."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Anemometer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"North Ridge Station\",\n    \"latitude\": 51.5074,\n    \"longitude\": -0.1278\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers"]
+            },
+            "description": "POST /api/anemometers — create a new anemometer.\n\nRequired fields:\n- `name` (string, max 100)\n- `latitude` (numeric, -90 to 90)\n- `longitude` (numeric, -180 to 180)"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Anemometer (partial)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Updated Station Name\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/:anemometer_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", ":anemometer_id"],
+              "variable": [
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the anemometer"
+                }
+              ]
+            },
+            "description": "PATCH /api/anemometers/{id} — partial update. All fields are optional:\n- `name` (string, max 100)\n- `latitude` (numeric, -90 to 90)\n- `longitude` (numeric, -180 to 180)"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Anemometer",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/:anemometer_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", ":anemometer_id"],
+              "variable": [
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the anemometer"
+                }
+              ]
+            },
+            "description": "DELETE /api/anemometers/{id} — hard delete. Cascades to all readings for that anemometer at the DB level."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Nested Readings (under Anemometer)",
+      "item": [
+        {
+          "name": "List Readings for Anemometer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/:anemometer_id/readings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", ":anemometer_id", "readings"],
+              "variable": [
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the anemometer"
+                }
+              ]
+            },
+            "description": "GET /api/anemometers/{anemometer}/readings — paginated list of readings for a specific anemometer, ordered newest-first."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Specific Reading for Anemometer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/anemometers/:anemometer_id/readings/:reading_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "anemometers", ":anemometer_id", "readings", ":reading_id"],
+              "variable": [
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the anemometer"
+                },
+                {
+                  "key": "reading_id",
+                  "value": "PASTE_READING_UUID",
+                  "description": "UUID of the reading"
+                }
+              ]
+            },
+            "description": "GET /api/anemometers/{anemometer}/readings/{reading} — detail view of a single reading scoped to a specific anemometer."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Readings",
+      "item": [
+        {
+          "name": "List All Readings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings"]
+            },
+            "description": "GET /api/readings — paginated list of all readings, ordered newest-first.\n\nSupports tag filters via query params (see sibling requests)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Readings — Filter by tags_any (OR)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings?tags_any=gusty,stormy",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings"],
+              "query": [
+                {
+                  "key": "tags_any",
+                  "value": "gusty,stormy",
+                  "description": "Comma-separated tag names. Returns readings that have ANY of these tags (OR logic)."
+                }
+              ]
+            },
+            "description": "GET /api/readings?tags_any=... — returns readings that carry AT LEAST ONE of the listed tag names.\n\nExample: `tags_any=gusty,stormy` returns readings tagged gusty OR stormy OR both."
+          },
+          "response": []
+        },
+        {
+          "name": "List Readings — Filter by tags_exact (exact set match)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings?tags_exact=gusty,drafty",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings"],
+              "query": [
+                {
+                  "key": "tags_exact",
+                  "value": "gusty,drafty",
+                  "description": "Comma-separated tag names. Returns readings whose tag set matches EXACTLY."
+                }
+              ]
+            },
+            "description": "GET /api/readings?tags_exact=... — returns readings whose tag set matches EXACTLY the provided list.\n\nExample: `tags_exact=gusty,drafty` returns only readings that have BOTH gusty AND drafty and NO other tags."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reading",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/:reading_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", ":reading_id"],
+              "variable": [
+                {
+                  "key": "reading_id",
+                  "value": "PASTE_READING_UUID",
+                  "description": "UUID of the reading"
+                }
+              ]
+            },
+            "description": "GET /api/readings/{id} — detail view with embedded anemometer object and tags array."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Reading",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"anemometer\": \"PASTE_ANEMOMETER_UUID\",\n    \"speed\": 12.5,\n    \"recorded_at\": \"2025-06-21T08:00:00Z\",\n    \"tags\": [\"gusty\", \"steady\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/readings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings"]
+            },
+            "description": "POST /api/readings — create a new reading.\n\nRequired fields:\n- `anemometer` (UUID of the anemometer — note: key is `anemometer`, not `anemometer_id`)\n- `speed` (numeric, knots)\n- `recorded_at` (ISO 8601 datetime)\n\nOptional:\n- `tags` (array of tag name strings — created automatically if they don't exist)"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Reading (partial)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"speed\": 14.2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/:reading_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", ":reading_id"],
+              "variable": [
+                {
+                  "key": "reading_id",
+                  "value": "PASTE_READING_UUID",
+                  "description": "UUID of the reading"
+                }
+              ]
+            },
+            "description": "PATCH /api/readings/{id} — partial update. All fields are optional:\n- `speed` (numeric)\n- `recorded_at` (ISO 8601 datetime)\n- `anemometer` (UUID — reassign to a different device)\n- `tags` (array of strings — fully replaces the tag set when provided)"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Reading",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/:reading_id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", ":reading_id"],
+              "variable": [
+                {
+                  "key": "reading_id",
+                  "value": "PASTE_READING_UUID",
+                  "description": "UUID of the reading"
+                }
+              ]
+            },
+            "description": "DELETE /api/readings/{id} — hard delete. Returns 204 No Content."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Export",
+      "item": [
+        {
+          "name": "Export Readings — JSON",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/export?format=json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", "export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json",
+                  "description": "json (default) or csv"
+                },
+                {
+                  "key": "anemometer_id",
+                  "value": "",
+                  "description": "Optional UUID — scope export to a single device",
+                  "disabled": true
+                },
+                {
+                  "key": "tags_any",
+                  "value": "",
+                  "description": "Optional comma-separated tag names (OR filter)",
+                  "disabled": true
+                },
+                {
+                  "key": "tags_exact",
+                  "value": "",
+                  "description": "Optional comma-separated tag names (exact set match)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "GET /api/readings/export?format=json — exports ALL matching readings as a streamed JSON array.\n\nDoes NOT paginate — returns the full result set in one response. Data is streamed in chunks of 200 rows so server memory is bounded regardless of dataset size.\n\nOptional filters:\n- `anemometer_id` — scope to one device\n- `tags_any` — OR tag filter\n- `tags_exact` — exact set tag filter"
+          },
+          "response": []
+        },
+        {
+          "name": "Export Readings — CSV",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/export?format=csv",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", "export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv"
+                },
+                {
+                  "key": "anemometer_id",
+                  "value": "",
+                  "description": "Optional UUID — scope export to a single device",
+                  "disabled": true
+                },
+                {
+                  "key": "tags_any",
+                  "value": "",
+                  "description": "Optional comma-separated tag names (OR filter)",
+                  "disabled": true
+                },
+                {
+                  "key": "tags_exact",
+                  "value": "",
+                  "description": "Optional comma-separated tag names (exact set match)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "GET /api/readings/export?format=csv — downloads a CSV file named `readings-export.csv`.\n\nColumns: id, speed, recorded_at, anemometer_id, anemometer_name, tags\nTags are pipe-separated within the tags column (e.g. gusty|stormy).\n\nIn Postman, click 'Send and Download' to save the file to disk."
+          },
+          "response": []
+        },
+        {
+          "name": "Export Readings — CSV scoped to one Anemometer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/export?format=csv&anemometer_id=PASTE_ANEMOMETER_UUID",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", "export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv"
+                },
+                {
+                  "key": "anemometer_id",
+                  "value": "PASTE_ANEMOMETER_UUID",
+                  "description": "UUID of the device to scope the export to"
+                }
+              ]
+            },
+            "description": "Export only the readings belonging to a specific anemometer device, in CSV format."
+          },
+          "response": []
+        },
+        {
+          "name": "Export Readings — JSON with tag filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/readings/export?format=json&tags_any=gusty,stormy",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "readings", "export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                },
+                {
+                  "key": "tags_any",
+                  "value": "gusty,stormy"
+                }
+              ]
+            },
+            "description": "Export only readings tagged gusty OR stormy, in JSON format."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "me"]
+            },
+            "description": "GET /api/users/me — returns the currently authenticated user's profile."
+          },
+          "response": []
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users"]
+            },
+            "description": "GET /api/users — returns only the authenticated user's own record (paginated for DRF parity). Does not return other users' records."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by Username",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:username",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", ":username"],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "description": "The username string (not a UUID)"
+                }
+              ]
+            },
+            "description": "GET /api/users/{username} — look up a user by username."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"New Display Name\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:username",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", ":username"],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "description": "The username string of the user to update"
+                }
+              ]
+            },
+            "description": "PATCH /api/users/{username} — update user profile.\n\nAllowed fields:\n- `name` (string, max 255)\n\nNote: `email` and `username` are not updatable through this endpoint."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "description": "Base URL of the API. Change this if your server runs on a different port."
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Sanctum bearer token. Run 'Generate Auth Token' — it is saved here automatically."
+    }
+  ]
+}

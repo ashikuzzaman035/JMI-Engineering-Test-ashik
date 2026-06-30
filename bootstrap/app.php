@@ -12,8 +12,15 @@ return Application::configure(basePath: dirname(__DIR__))
 		health: '/up',
 	)
 	->withMiddleware(function (Middleware $middleware) {
-		$middleware->statefulApi();
+		// statefulApi() removed — this is a pure Bearer-token API with no SPA
+		// cookie session. Keeping statefulApi() caused Sanctum to treat requests
+		// from localhost as stateful, making the Authenticate middleware attempt
+		// a redirect to route('login') — which does not exist — producing HTML
+		// error responses instead of the expected JSON 401. Removing this line
+		// fixes that behaviour with no impact on token-based authentication.
 	})
 	->withExceptions(function (Exceptions $exceptions) {
-		//
+		$exceptions->shouldRenderJsonWhen(
+			fn ($request) => $request->is('api/*') || $request->expectsJson()
+		);
 	})->create();

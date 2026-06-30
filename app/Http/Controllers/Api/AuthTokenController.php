@@ -36,6 +36,13 @@ class AuthTokenController extends Controller
 			]);
 		}
 
+		// Revoke any existing api-token before minting a new one.
+		// Without this, every login appends a new row to personal_access_tokens
+		// and old tokens remain valid indefinitely — a token-accumulation /
+		// token-leakage risk. Revoking by name (not globally) preserves any
+		// tokens issued under a different name (e.g. a mobile device token).
+		$user->tokens()->where('name', 'api-token')->delete();
+
 		$token = $user->createToken('api-token')->plainTextToken;
 
 		return response()->json(['token' => $token]);
